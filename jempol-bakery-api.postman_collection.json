@@ -1,0 +1,1182 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-jempolbakery2026",
+    "name": "Jempol Bakery API v1 (Updated)",
+    "description": "# Dokumentasi API Jempol Bakery v1\n\nSistem Pencatatan Penjualan dan Keuangan Harian Berbasis Digital Jempol Bakery (Tim A26-CS083).\n\n### 💡 Pembaruan Terbaru:\n1. Format ID Produk memakai `P01`, `P02`, dst. (auto-increment saat tambah produk) dengan kolom DB selaras CSV (`id_produk`, `nama_produk`, `harga_jual`).\n2. Pemetaan kategori otomatis (`manis` ➔ `Roti Manis`, `asin` ➔ `Roti Gurih`).\n3. Format ID Transaksi memakai `TRX-YYYYMMDD-nnnn` dengan zona waktu WITA (`Asia/Makassar`).\n4. `PUT /products/:id` mendukung ganti foto saja (`form-data`) dengan auto-hapus foto lama di Supabase Storage.\n5. Endpoint `GET /recap/export` menghasilkan PDF tabel vektor rapi (bulanan, rentang bulan/tanggal, dan detail harian lengkap dengan item roti per transaksi).\n6. Rate Limiter anti-spam & DDoS aktif di Login (10/15 menit), Ulasan (5/10 menit), dan Chatbot (15/1 menit).\n\n### 🚀 Cara Pakai:\n- Jalankan **Login Admin** terlebih dahulu — token JWT otomatis tersimpan ke variabel `{{authToken}}`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lastProductId",
+      "value": "P01",
+      "type": "string"
+    },
+    {
+      "key": "lastTransactionId",
+      "value": "TRX-20261206-0001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "item": [
+        {
+          "name": "Cek Kesehatan Server",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Memeriksa apakah server backend aktif dan berjalan normal."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Autentikasi Admin",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.token) {",
+                  "        pm.collectionVariables.set('authToken', jsonData.data.token);",
+                  "        console.log('Token JWT otomatis tersimpan ke variabel authToken!');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"admin\",\n  \"password\": \"adminJempol2026!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login admin Jempol Bakery (bisa pakai username atau email). Dilengkapi Rate Limiter (maks 10 percobaan / 15 menit per IP). Token JWT otomatis disimpan ke variabel `authToken`."
+          }
+        },
+        {
+          "name": "Get Profile Admin (Cek Sesi Login)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Memeriksa sesi login admin yang sedang aktif menggunakan token Bearer."
+          }
+        },
+        {
+          "name": "Logout Admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Mengakhiri sesi admin. Frontend menghapus token dari memori/penyimpanan klien."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Katalog Produk",
+      "item": [
+        {
+          "name": "Ambil Semua Produk (Publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            },
+            "description": "Menampilkan seluruh roti di katalog beserta ID (`P01`..), nama, kategori, harga, dan foto."
+          }
+        },
+        {
+          "name": "Cari Produk & Filter Kategori",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?kategori=Roti Manis&q=coklat",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "kategori",
+                  "value": "Roti Manis",
+                  "description": "Pilihan resmi: Roti Manis, Roti Gurih, Roti Tawar"
+                },
+                {
+                  "key": "q",
+                  "value": "coklat"
+                }
+              ]
+            },
+            "description": "Filter katalog berdasarkan kategori resmi (`Roti Manis`, `Roti Gurih`, `Roti Tawar`) atau pencarian nama roti."
+          }
+        },
+        {
+          "name": "Detail Satu Produk",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastProductId}}",
+                  "description": "ID Produk (contoh: P01)"
+                }
+              ]
+            },
+            "description": "Mengambil detail satu varian roti berdasarkan ID."
+          }
+        },
+        {
+          "name": "Tambah Produk Baru (Admin - JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.product && jsonData.data.product.id) {",
+                  "        pm.collectionVariables.set('lastProductId', jsonData.data.product.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Roti Srikaya Pandan\",\n  \"kategori\": \"Roti Manis\",\n  \"harga\": 9500,\n  \"foto_url\": \"https://placehold.co/400x300?text=Srikaya+Pandan\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            },
+            "description": "Menambahkan varian roti baru ke katalog. ID dibuat otomatis berurutan (`P05`, `P06`, dst.). Kategori wajib salah satu dari: `Roti Manis`, `Roti Gurih`, `Roti Tawar`."
+          }
+        },
+        {
+          "name": "Tambah Produk Baru + Upload Foto (Admin - form-data)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "nama",
+                  "value": "Roti Keju Lumer",
+                  "type": "text"
+                },
+                {
+                  "key": "kategori",
+                  "value": "Roti Manis",
+                  "type": "text"
+                },
+                {
+                  "key": "harga",
+                  "value": "11000",
+                  "type": "text"
+                },
+                {
+                  "key": "foto",
+                  "type": "file",
+                  "description": "File JPG atau PNG maksimal 5 MB (diupload ke Supabase Storage bucket 'produk')"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            },
+            "description": "Tambah produk disertai upload file foto fisik JPG/PNG maks 5 MB ke Supabase Storage bucket `produk`."
+          }
+        },
+        {
+          "name": "Perbarui Data Produk / Ganti Foto (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"harga\": 10000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastProductId}}"
+                }
+              ]
+            },
+            "description": "Memperbarui produk. Mendukung body JSON maupun `form-data` (termasuk hanya mengganti file `foto` saja). Foto lama di bucket `produk` otomatis terhapus setelah data baru tersimpan."
+          }
+        },
+        {
+          "name": "Hapus Produk (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastProductId}}"
+                }
+              ]
+            },
+            "description": "Menghapus produk dari katalog (otomatis menghapus foto dari Storage). Mengembalikan `409 Conflict` jika produk sudah pernah tercatat dalam riwayat transaksi."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Pencatatan Transaksi Penjualan",
+      "item": [
+        {
+          "name": "Catat Transaksi Baru (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.transaction && jsonData.data.transaction.id) {",
+                  "        pm.collectionVariables.set('lastTransactionId', jsonData.data.transaction.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jalur\": \"toko\",\n  \"items\": [\n    {\n      \"produk_id\": \"P01\",\n      \"jumlah\": 2\n    },\n    {\n      \"produk_id\": \"P03\",\n      \"jumlah\": 1\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions"]
+            },
+            "description": "Mencatat transaksi penjualan (Jalur: `toko`, `mobil`, `online`). ID `TRX-YYYYMMDD-nnnn`, tanggal/waktu WITA, `jumlah_item`, dan `total_nominal` dihitung otomatis oleh backend."
+          }
+        },
+        {
+          "name": "Ambil Daftar Transaksi (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transactions?jalur=toko&limit=20&page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions"],
+              "query": [
+                {
+                  "key": "jalur",
+                  "value": "toko"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Mengambil riwayat transaksi dengan pagination dan opsi filter `jalur`, `tanggal` (`YYYY-MM-DD`), atau `month` (`YYYY-MM` / `all`)."
+          }
+        },
+        {
+          "name": "Detail Satu Transaksi (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastTransactionId}}"
+                }
+              ]
+            },
+            "description": "Melihat rincian roti yang dibeli pada satu transaksi tertentu."
+          }
+        },
+        {
+          "name": "Ubah Data Transaksi (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jalur\": \"online\",\n  \"items\": [\n    {\n      \"produk_id\": \"P01\",\n      \"jumlah\": 3\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transactions/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastTransactionId}}"
+                }
+              ]
+            },
+            "description": "Mengubah jalur, tanggal, atau daftar item transaksi. Total nominal dan jumlah item dihitung ulang otomatis."
+          }
+        },
+        {
+          "name": "Hapus Transaksi (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{lastTransactionId}}"
+                }
+              ]
+            },
+            "description": "Menghapus transaksi. Rekap pendapatan akan otomatis terbarui."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Rekap Penjualan Harian & Ekspor PDF",
+      "item": [
+        {
+          "name": "Daftar Rekap Harian (Filter Bulan)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap?month=all",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap"],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "all",
+                  "description": "Gunakan 'all' atau format 'YYYY-MM' (contoh: '2026-12')"
+                }
+              ]
+            },
+            "description": "Menampilkan daftar ringkasan per hari (tanggal, jumlah transaksi, total roti terjual, pendapatan harian)."
+          }
+        },
+        {
+          "name": "Detail Rekap Satu Hari (3 Kartu Summary & Roti Terjual)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap/2026-12-06?jalur=all",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap", "2026-12-06"],
+              "query": [
+                {
+                  "key": "jalur",
+                  "value": "all",
+                  "description": "Pilihan filter: 'all', 'toko', 'mobil', 'online'"
+                }
+              ]
+            },
+            "description": "Layar detail rekap: 3 kartu summary, pendapatan 3 jalur penjualan, tabel ranking roti terjual, dan tabel daftar transaksi harian."
+          }
+        },
+        {
+          "name": "Ekspor PDF Rekap Bulanan / Semua",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap/export?bulan=all",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap", "export"],
+              "query": [
+                {
+                  "key": "bulan",
+                  "value": "all",
+                  "description": "Isi 'all' atau 'YYYY-MM' (contoh: '2026-12')"
+                }
+              ]
+            },
+            "description": "Mengunduh laporan PDF tabel rapi berisi Ringkasan Periode, Tabel Roti Terjual, dan Rekap Penjualan Harian."
+          }
+        },
+        {
+          "name": "Ekspor PDF Rentang Bulan / Tanggal",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap/export?dari=2026-10&sampai=2026-12",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap", "export"],
+              "query": [
+                {
+                  "key": "dari",
+                  "value": "2026-10",
+                  "description": "Format YYYY-MM atau YYYY-MM-DD"
+                },
+                {
+                  "key": "sampai",
+                  "value": "2026-12",
+                  "description": "Format YYYY-MM atau YYYY-MM-DD"
+                }
+              ]
+            },
+            "description": "Mengunduh laporan PDF untuk rentang bulan (`YYYY-MM`) atau rentang tanggal (`YYYY-MM-DD`)."
+          }
+        },
+        {
+          "name": "Ekspor PDF Detail Harian Lengkap",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap/export?tanggal=2026-12-06",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap", "export"],
+              "query": [
+                {
+                  "key": "tanggal",
+                  "value": "2026-12-06",
+                  "description": "Format YYYY-MM-DD"
+                }
+              ]
+            },
+            "description": "Mengunduh laporan PDF detail 1 hari lengkap berisi Ringkasan Harian, Tabel Roti Terjual, dan Detail Transaksi beserta item rotinya."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Form Ulasan Pelanggan",
+      "item": [
+        {
+          "name": "Kirim Ulasan Pelanggan (Publik)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Doni Pratama\",\n  \"email\": \"doni@example.com\",\n  \"rating\": 5,\n  \"isi_ulasan\": \"Rotinya lembut dan aromanya wangi, cocok banget buat sarapan!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
+            },
+            "description": "Pelanggan mengirim ulasan dan rating bintang 1-5. Nama dan email bersifat opsional. Dilengkapi Rate Limiter (maks 5 ulasan / 10 menit per IP). Data disimpan internal dan tidak tampil ke publik."
+          }
+        },
+        {
+          "name": "Daftar Ulasan Masuk (Khusus Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
+            },
+            "description": "Admin membaca seluruh ulasan yang masuk lengkap dengan rata-rata rating bintang."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. FAQ",
+      "item": [
+        {
+          "name": "Daftar Pertanyaan FAQ (Publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/faq",
+              "host": ["{{baseUrl}}"],
+              "path": ["faq"]
+            },
+            "description": "Mengambil daftar tanya-jawab umum untuk komponen accordion di website."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Chatbot AI Widget",
+      "item": [
+        {
+          "name": "Kirim Pertanyaan Chatbot (Publik)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"rekomen roti yg enak buat budget 20rb dong\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["chat"]
+            },
+            "description": "Widget chatbot rekomendasi roti berbasis AI dengan Rate Limiter (maks 15 pesan / menit per IP) yang diteruskan ke layanan Python FastAPI AI Chatbot."
+          }
+        },
+        {
+          "name": "Cek Kesehatan Layanan AI Chatbot (Publik)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chat/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["chat", "health"]
+            },
+            "description": "Mengecek status konektivitas backend Express terhadap endpoint /health layanan Python AI Chatbot."
+          }
+        },
+        {
+          "name": "Riwayat Chatbot (Khusus Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chat/history?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["chat", "history"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Admin memantau riwayat percakapan chatbot pengguna untuk evaluasi tim model AI."
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Uji Coba Validasi & Keamanan (Negative Cases)",
+      "item": [
+        {
+          "name": "Auth - Login Password Salah (Harus 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"admin\",\n  \"password\": \"passwordSalah123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "PRD AUTH-2: Memastikan login dengan password salah ditolak dengan 401."
+          }
+        },
+        {
+          "name": "Auth - Akses Rute Admin Tanpa Token (Harus 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions"]
+            },
+            "description": "PRD AUTH-3: Memastikan rute admin tidak dapat diakses tanpa token Bearer."
+          }
+        },
+        {
+          "name": "Produk - Harga Negatif & Kategori Tidak Resmi (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"\",\n  \"kategori\": \"Roti Asal\",\n  \"harga\": -5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            },
+            "description": "PRD PROD-4: Menolak nama kosong, kategori tidak resmi, dan harga negatif."
+          }
+        },
+        {
+          "name": "Produk - Update Body Kosong Tanpa Foto (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/P01",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "P01"]
+            },
+            "description": "Menolak update produk jika tidak ada kolom teks maupun file foto yang dikirim."
+          }
+        },
+        {
+          "name": "Transaksi - Jumlah 0 & Jalur Tidak Valid (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jalur\": \"pesawat\",\n  \"items\": [\n    {\n      \"produk_id\": \"P01\",\n      \"jumlah\": 0\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions"]
+            },
+            "description": "PRD TRX-3 & TRX-4: Menolak jalur di luar toko/mobil/online dan jumlah <= 0."
+          }
+        },
+        {
+          "name": "Transaksi - ID Produk Tidak Ditemukan (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jalur\": \"toko\",\n  \"items\": [\n    {\n      \"produk_id\": \"P999\",\n      \"jumlah\": 2\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": ["{{baseUrl}}"],
+              "path": ["transactions"]
+            },
+            "description": "Menolak transaksi jika ID produk tidak ada di katalog."
+          }
+        },
+        {
+          "name": "Rekap - Format Bulan Salah ?month=2026-99 (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap?month=2026-99",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap"],
+              "query": [{ "key": "month", "value": "2026-99" }]
+            },
+            "description": "Menolak parameter month yang tidak valid (bukan 500 Postgres error)."
+          }
+        },
+        {
+          "name": "Rekap - Format Tanggal Kalender Salah 2026-02-30 (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/recap/2026-02-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["recap", "2026-02-30"]
+            },
+            "description": "Menolak tanggal kalender yang tidak nyata seperti 30 Februari."
+          }
+        },
+        {
+          "name": "Ulasan - Isi Kosong, Rating > 5, Email Salah (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bukan-email\",\n  \"rating\": 7,\n  \"isi_ulasan\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews"]
+            },
+            "description": "PRD ULS-2, ULS-3, ULS-4: Menolak ulasan kosong, rating di luar 1-5, dan format email salah."
+          }
+        },
+        {
+          "name": "Chatbot - Pesan Kosong (Harus 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"   \"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["chat"]
+            },
+            "description": "PRD CHAT-4: Menolak pesan chat yang kosong atau hanya spasi."
+          }
+        },
+        {
+          "name": "Sistem - Rute Tidak Ditemukan (Harus 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status harus 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/halaman-tidak-ada",
+              "host": ["{{baseUrl}}"],
+              "path": ["halaman-tidak-ada"]
+            },
+            "description": "PRD ERR-1: Memastikan endpoint yang tidak terdaftar mengembalikan 404."
+          }
+        }
+      ]
+    }
+  ]
+}
