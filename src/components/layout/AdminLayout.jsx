@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { ConfirmDialog, Logo } from '../ui';
+import { ConfirmDialog, Logo, Skeleton } from '../ui';
 import { useAuth } from '../../features/auth/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -19,8 +19,13 @@ const ADMIN_MENU = [
 export default function AdminLayout() {
   const { logout, isLoading } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isSidebarOpen) return undefined;
@@ -48,27 +53,26 @@ export default function AdminLayout() {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-brown-dark px-4 py-3 text-cream-card md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-brown-dark px-4 py-3 text-cream-card shadow-[0_2px_10px_rgba(55,29,14,0.16)] md:hidden">
         <Logo size="sm" variant="solid" showText textTheme="light" />
         <button
           type="button"
-          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border-2 border-honey-pale bg-transparent text-[22px] font-black text-cream-card cursor-pointer"
-          aria-label={isSidebarOpen ? 'Tutup menu admin' : 'Buka menu admin'}
+          className={cn(
+            'inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-input border border-[rgba(255,240,194,0.35)] bg-transparent text-cream-card transition-colors hover:bg-[rgba(255,240,194,0.12)] cursor-pointer',
+            isSidebarOpen && 'invisible pointer-events-none'
+          )}
+          aria-label="Buka menu admin"
           aria-expanded={isSidebarOpen}
           aria-controls="admin-sidebar"
-          onClick={() => setIsSidebarOpen((prev) => !prev)}
+          onClick={() => setIsSidebarOpen(true)}
         >
-          {isSidebarOpen ? (
-            <X className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
-          )}
+          <Menu className="h-5 w-5 stroke-[2.2]" aria-hidden="true" />
         </button>
       </header>
 
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[rgba(75,42,22,0.45)] md:hidden"
+          className="fixed inset-0 z-40 bg-[rgba(55,29,14,0.48)] md:hidden"
           aria-hidden="true"
           onClick={() => setIsSidebarOpen(false)}
         />
@@ -86,11 +90,11 @@ export default function AdminLayout() {
           <Logo size="sm" variant="solid" showText textTheme="light" compact />
           <button
             type="button"
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border-2 border-honey-pale bg-transparent text-[22px] font-black text-cream-card md:hidden cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-input border border-[rgba(255,240,194,0.35)] bg-transparent text-cream-card transition-colors hover:bg-[rgba(255,240,194,0.12)] md:hidden cursor-pointer"
             aria-label="Tutup menu admin"
             onClick={() => setIsSidebarOpen(false)}
           >
-            <X className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
+            <X className="h-5 w-5 stroke-[2.2]" aria-hidden="true" />
           </button>
         </div>
 
@@ -131,7 +135,24 @@ export default function AdminLayout() {
 
       <main id="admin-main-content" tabIndex={-1} className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-5 sm:py-6 md:p-6 lg:px-[clamp(24px,3.2vw,44px)] lg:py-8">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="flex flex-col gap-6" role="status" aria-busy="true">
+                <div className="flex flex-col gap-2">
+                  <Skeleton className="h-9 w-56" />
+                  <Skeleton className="h-4 w-72 max-w-full" />
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Skeleton className="h-24 w-full rounded-card" />
+                  <Skeleton className="h-24 w-full rounded-card" />
+                  <Skeleton className="h-24 w-full rounded-card" />
+                </div>
+                <Skeleton className="h-64 w-full rounded-card" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 
