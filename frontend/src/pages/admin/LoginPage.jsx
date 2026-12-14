@@ -28,10 +28,10 @@ export default function LoginPage() {
   const validate = () => {
     const nextErrors = {};
     if (!identifier.trim()) {
-      nextErrors.identifier = 'Email atau username wajib diisi.';
+      nextErrors.identifier = 'Username wajib diisi.';
     }
     if (!password) {
-      nextErrors.password = 'Kata sandi wajib diisi.';
+      nextErrors.password = 'Password wajib diisi.';
     }
     setFieldErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -47,27 +47,27 @@ export default function LoginPage() {
       await login({ identifier: identifier.trim(), password });
       navigate(targetPath, { replace: true });
     } catch (err) {
-      setAuthError(err?.message || 'Email atau kata sandi salah. Coba lagi.');
+      setAuthError(err?.message || 'Username atau password salah. Coba lagi.');
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center border-t-[6px] border-t-honey bg-cream px-6 py-8">
+    <div className="flex min-h-screen items-center justify-center border-t-[6px] border-t-honey bg-cream px-4 py-6 sm:px-6 sm:py-8">
       <div className="grid w-full max-w-[420px] grid-cols-1 items-center gap-6 min-[861px]:max-w-[960px] min-[861px]:grid-cols-[1fr_400px] min-[861px]:gap-[clamp(32px,5vw,72px)]">
         <section
           className="hidden items-center justify-center min-[481px]:flex"
           aria-hidden="true"
         >
-          <div className="relative flex min-h-[220px] w-full max-w-[300px] items-center justify-center min-[861px]:min-h-[360px] min-[861px]:max-w-[440px]">
+          <div className="relative mx-auto flex aspect-[5/4] w-full max-w-[260px] items-end justify-end min-[861px]:max-w-[410px]">
             <img
               src={ilustrasiRotiMelayangImg}
               alt=""
-              className="absolute left-0 top-0 z-[1] h-auto w-[120px] animate-float-alt drop-shadow-[0_14px_18px_rgba(55,29,14,0.12)] motion-reduce:animate-none min-[861px]:w-[clamp(140px,16vw,190px)]"
+              className="pointer-events-none absolute left-[2%] top-[2%] z-[1] h-auto w-[39%] animate-float-alt drop-shadow-[0_14px_18px_rgba(55,29,14,0.12)] motion-reduce:animate-none"
             />
             <img
               src={ilustrasiKeranjangRotiImg}
               alt=""
-              className="relative z-[2] h-auto w-[240px] translate-x-[18px] translate-y-[16px] animate-float-slow drop-shadow-[0_18px_24px_rgba(55,29,14,0.14)] motion-reduce:animate-none min-[861px]:w-[min(100%,360px)]"
+              className="pointer-events-none relative z-[2] mb-[2%] mr-[2%] h-auto w-[78%] animate-float-slow drop-shadow-[0_18px_24px_rgba(55,29,14,0.14)] motion-reduce:animate-none"
             />
           </div>
         </section>
@@ -78,16 +78,14 @@ export default function LoginPage() {
           </div>
 
           <div className="w-full rounded-card border border-cream-border bg-cream-card p-6 min-[481px]:p-8">
-            <h1 className="mb-5 text-[22px] font-extrabold text-brown-darker">
-              Login Admin
-            </h1>
+            <h1 className="sr-only">Masuk</h1>
 
             <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
               <Input
-                label="Email atau Username"
+                label="Username"
                 type="text"
                 autoComplete="username"
-                placeholder="admin atau admin@jempolbakery.id"
+                placeholder="Masukkan username"
                 value={identifier}
                 error={fieldErrors.identifier}
                 onChange={(e) => {
@@ -100,10 +98,10 @@ export default function LoginPage() {
               />
 
               <Input
-                label="Kata sandi"
+                label="Password"
                 type="password"
                 autoComplete="current-password"
-                placeholder="Masukkan kata sandi"
+                placeholder="Masukkan password"
                 value={password}
                 error={fieldErrors.password}
                 onChange={(e) => {
@@ -124,8 +122,14 @@ export default function LoginPage() {
                 </p>
               )}
 
-              <Button type="submit" variant="dark" fullWidth loading={isLoading}>
-                {isLoading ? 'Memproses...' : 'Masuk'}
+              <Button
+                type="submit"
+                variant="dark"
+                fullWidth
+                loading={isLoading}
+                aria-label={isLoading ? 'Sedang masuk' : undefined}
+              >
+                {isLoading ? null : 'Masuk'}
               </Button>
             </form>
           </div>
