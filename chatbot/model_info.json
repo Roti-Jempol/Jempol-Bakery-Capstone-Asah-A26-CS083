@@ -1,5 +1,5 @@
 {
-  "best_model": "B: TF-IDF kata+char + LogReg",
+  "best_model": "B: TF-IDF kata+char + LogReg (v4, augmentasi)",
   "threshold_default": 0.5,
   "classes": [
     "di_luar_topik",
@@ -9,7 +9,9 @@
     "rekomendasi",
     "tanya_produk"
   ],
-  "sklearn_version": "1.6.1",
-  "n_train": 573,
-  "n_test": 60
+  "sklearn_version": "1.9.1",
+  "n_train": 851,
+  "n_test": 60,
+  "C": 10.0,
+  "class_weight": "balanced"
 }
