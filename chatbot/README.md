@@ -293,6 +293,8 @@ pertanyaan -> embedding (gemini-embedding-001, 768 dimensi)
 | Jumlah potongan per pertanyaan | `RAG_TOP_K = 4`                                                                          |
 | Ambang kemiripan               | `RAG_MATCH_THRESHOLD = 0.35`                                                             |
 
+**Prompt terstruktur dan few-shot.** Agar gaya jawaban konsisten dengan persona toko, [`services/rag.py`](services/rag.py) memakai `SYSTEM_PROMPT` berisi 7 aturan wajib (hanya menjawab dari konteks fakta, menyertakan info halal/tanpa pengawet/tahan 2 hari, tidak ada pesan antar dan mendukung QRIS, tidak tahu stok real-time, dilarang menyebut omzet/keuangan internal atau membandingkan kompetitor, serta memakai bahasa Indonesia santai-sopan dengan sapaan `"Kak"` maksimal 3–4 kalimat). Prompt ini juga menyertakan 3 contoh *few-shot* (tanya harga, pesan antar, dan jam buka outlet) serta template konteks terstruktur (`KONTEKS FAKTA JEMPOL BAKERY`, `REFERENSI KNOWLEDGE BASE`, dan `PERTANYAAN PELANGGAN`).
+
 Kalau Gemini lambat, kuotanya habis, atau gagal, API tidak menampilkan error mentah ke pelanggan. Urutannya: model utama, model cadangan, lalu jawaban template, dan field `source` menunjukkan jalur yang dipakai. Tanpa `GEMINI_API_KEY`, layanan tetap hidup dalam mode template saja.
 
 Aturan guardrail menahan lima jenis pertanyaan agar tidak dijawab bebas oleh model: data internal toko (omzet, keuangan), perbandingan dengan kompetitor, stok real-time, layanan pengiriman, dan metode pembayaran. Untuk beberapa di antaranya, pelanggan diarahkan ke Instagram atau WhatsApp resmi toko.
