@@ -1,21 +1,14 @@
+import csv
+import difflib
 import json
 import logging
 import re
 from pathlib import Path
 from typing import List, Optional
 
-import pandas as pd
-
 from config import IG_HANDLE, WA_NUMBER
 from services.intent import preprocess
 from services.rag import RagEngine
-
-try:
-    from rapidfuzz import fuzz, process as rf_process
-    HAS_RAPIDFUZZ = True
-except ImportError:
-    import difflib
-    HAS_RAPIDFUZZ = False
 
 logger = logging.getLogger("jempol-chatbot-api.catalog")
 
@@ -32,6 +25,15 @@ RE_KOMPETITOR = re.compile(
 )
 RE_STOK = re.compile(
     r"\b(ready|stok|stock|sisa|masih ada|tinggal berapa|habis|kosong)\b",
+    re.IGNORECASE,
+)
+RE_DELIVERY = re.compile(
+    r"\b(delivery|deliv|antar|anter|diantar|dianter|ngantar|nganter|kirim|dikirim|ongkir|"
+    r"gofood|grabfood|shopeefood|cod)\b",
+    re.IGNORECASE,
+)
+RE_PAYMENT = re.compile(
+    r"\b(bayar\w*|pembayaran|qris|transfer|tunai|cash|cashless|ovo|gopay|shopeepay)\b",
     re.IGNORECASE,
 )
 RE_ALL_MENU = re.compile(
@@ -63,8 +65,31 @@ CATEGORY_KEYWORDS = {
 }
 
 
+# Kata generik yang tidak dipakai sebagai kata kunci rasa/varian
+GENERIC_NAME_WORDS = {"roti", "slice", "sisir", "donat", "cream", "goreng", "roll"}
+
+
 def format_rp(amount: int) -> str:
     return f"Rp{int(amount):,}".replace(",", ".")
+
+
+def _fuzzy_score_product(query_phrase: str, product_name: str) -> float:
+    """Compute best difflib similarity against full product name or its word/bigram parts."""
+    pname_low = product_name.lower()
+    best = difflib.SequenceMatcher(None, query_phrase, pname_low).ratio()
+    if len(query_phrase) < 4:
+        return best if best >= 0.72 else 0.0
+
+    words = pname_low.split()
+    candidates = [w for w in words if len(w) >= 4]
+    candidates.extend(" ".join(words[i : i + 2]) for i in range(len(words) - 1))
+    part_best = max(
+        (difflib.SequenceMatcher(None, query_phrase, part).ratio() for part in candidates),
+        default=0.0,
+    )
+    if best >= 0.72 or part_best >= 0.80:
+        return max(best, part_best)
+    return 0.0
 
 
 class CatalogService:
@@ -76,7 +101,17 @@ class CatalogService:
 
     def load(self, produk_path: Path, populer_path: Path, info_toko_path: Path) -> None:
         if produk_path.exists():
-            self.produk_list = pd.read_csv(produk_path).to_dict(orient="records")
+            rows: List[dict] = []
+            with produk_path.open("r", encoding="utf-8-sig", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    rows.append({
+                        "id_produk": str(row.get("id_produk", "")).strip(),
+                        "nama_produk": str(row.get("nama_produk", "")).strip(),
+                        "kategori": str(row.get("kategori", "")).strip(),
+                        "harga_jual": int(float(row.get("harga_jual", 0))),
+                        "daya_tahan_hari": int(float(row.get("daya_tahan_hari", 2))),
+                    })
+            self.produk_list = rows
             logger.info("Katalog dimuat: %d produk", len(self.produk_list))
 
         if populer_path.exists():
@@ -148,28 +183,72 @@ class CatalogService:
         tokens = [w for w in cleaned_q.split() if w not in stopwords and len(w) >= 3]
         if tokens:
             query_phrase = " ".join(tokens)
-            names = [p["nama_produk"] for p in self.produk_list]
-            if HAS_RAPIDFUZZ:
-                hits = rf_process.extract(query_phrase, names, scorer=fuzz.WRatio, limit=3)
-                for name, score, _ in hits:
-                    if score >= 78:
-                        p = prod_by_name[name.lower()]
-                        matched_by_id[p["id_produk"]] = p
-            else:
-                for name in difflib.get_close_matches(query_phrase, names, n=3, cutoff=0.72):
-                    p = prod_by_name[name.lower()]
-                    matched_by_id[p["id_produk"]] = p
+            scored_hits: list[tuple[float, dict]] = []
+            for p in self.produk_list:
+                score = _fuzzy_score_product(query_phrase, p["nama_produk"])
+                if score > 0.0:
+                    scored_hits.append((score, p))
+            scored_hits.sort(key=lambda item: item[0], reverse=True)
+            for _, p in scored_hits[:3]:
+                matched_by_id[p["id_produk"]] = p
 
         if matched_by_id:
             return list(matched_by_id.values())[:limit], is_full_menu
+
+        keyword_hits = self._keyword_matches(low)
+        if keyword_hits:
+            return keyword_hits[:limit], is_full_menu
 
         if is_full_menu:
             return self.populer_ranked[:5], True
 
         return [], False
 
+    def _keyword_matches(self, low: str) -> List[dict]:
+        """Cocokkan kata rasa/varian (mis. 'keju', 'kacang') ke produk yang namanya memuat kata itu."""
+        words = set(re.findall(r"[a-z]+", low))
+        vocab = {
+            w
+            for p in self.produk_list
+            for w in p["nama_produk"].lower().split()
+            if len(w) >= 4 and w not in GENERIC_NAME_WORDS
+        }
+        keywords = words & vocab
+        if not keywords:
+            return []
+        name_words = {p["id_produk"]: set(p["nama_produk"].lower().split()) for p in self.produk_list}
+        all_match = [p for p in self.produk_list if keywords <= name_words[p["id_produk"]]]
+        if all_match:
+            return all_match
+        return [p for p in self.produk_list if keywords & name_words[p["id_produk"]]]
+
+    def build_delivery_reply(self, raw_text: str) -> tuple[str, List[dict]]:
+        matched, _ = self.lookup_products(raw_text, limit=3)
+        catatan = self.info_toko.get("pemesanan_dan_pengiriman", {}).get(
+            "catatan_pengiriman",
+            "Saat ini Jempol Bakery belum menyediakan layanan pengiriman atau pesan antar.",
+        )
+        reply = (
+            f"{catatan} Pesanan bisa diambil di Cabang 1 (Jl. Gunung Lingai), Cabang 2 (Jl. Mas Penghulu), "
+            "Outlet/Lapak (Jl. Wijaya Kusuma), atau Mobil Jempol (depan Mall Lembuswana) ya Kak."
+        )
+        if matched:
+            daftar = ", ".join(f"{p['nama_produk']} ({format_rp(p['harga_jual'])})" for p in matched)
+            reply += f" Sebagai info, harga {daftar}."
+        return reply, matched
+
+    def build_payment_reply(self) -> str:
+        return self.info_toko.get("pembayaran", {}).get(
+            "catatan",
+            f"Pembayaran dapat menggunakan QRIS. Info lain silakan hubungi Instagram {IG_HANDLE} atau WhatsApp {WA_NUMBER}.",
+        )
+
     def extract_budget(self, raw_text: str) -> Optional[int]:
         low = raw_text.lower()
+        m = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:jt|juta)\b", low)
+        if m:
+            return int(round(float(m.group(1).replace(",", ".")) * 1_000_000))
+
         m = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(?:rb|ribu|k)\b", low)
         if m:
             return int(round(float(m.group(1).replace(",", ".")) * 1000))

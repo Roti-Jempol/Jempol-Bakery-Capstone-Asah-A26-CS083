@@ -19,6 +19,7 @@ from config import (
     DEFAULT_THRESHOLD,
     IG_HANDLE,
     INFO_TOKO_PATH,
+    KB_VECTORS_PATH,
     MODEL_INFO_PATH,
     MODEL_PATH,
     POPULER_PATH,
@@ -38,8 +39,10 @@ from schemas import (
 from services.catalog import (
     CatalogService,
     RE_ALL_MENU,
+    RE_DELIVERY,
     RE_INTERNAL,
     RE_KOMPETITOR,
+    RE_PAYMENT,
     RE_STOK,
     format_rp,
 )
@@ -54,18 +57,30 @@ logging.basicConfig(
 classifier = IntentClassifier(default_threshold=DEFAULT_THRESHOLD)
 catalog = CatalogService()
 rag = RagEngine()
+_loaded = False
 
 
 def load_all() -> None:
+    global _loaded
+    if _loaded:
+        return
     classifier.load(MODEL_PATH, MODEL_INFO_PATH)
     catalog.load(PRODUK_PATH, POPULER_PATH, INFO_TOKO_PATH)
-    rag.initialize(catalog.produk_list, catalog.populer_data, catalog.info_toko)
+    rag.initialize(catalog.produk_list, catalog.populer_data, catalog.info_toko, KB_VECTORS_PATH)
+    _loaded = True
+
+
+# Eager load for serverless environments (e.g. Vercel) where lifespan may be skipped
+load_all()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_all()
-    yield
+    try:
+        yield
+    finally:
+        rag.close()
 
 
 app = FastAPI(
@@ -74,7 +89,7 @@ app = FastAPI(
         "REST API layanan chatbot pelanggan untuk UMKM Jempol Bakery (Samarinda) — "
         "Capstone Asah 2026 (A26-CS083)."
     ),
-    version="1.1.0",
+    version="2.0.0",
     docs_url=None,
     redoc_url=None,
     lifespan=lifespan,
@@ -204,6 +219,28 @@ def chat(payload: ChatRequest) -> ChatResponse:
             source="guardrail",
         )
 
+    if RE_DELIVERY.search(msg):
+        reply, matched_prods = catalog.build_delivery_reply(msg)
+        items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in matched_prods]
+        return ChatResponse(
+            intent="pemesanan",
+            confidence=0.95,
+            confident=True,
+            reply=reply,
+            items=items,
+            source="guardrail",
+        )
+
+    if RE_PAYMENT.search(msg):
+        return ChatResponse(
+            intent="info_toko",
+            confidence=0.95,
+            confident=True,
+            reply=catalog.build_payment_reply(),
+            items=[],
+            source="guardrail",
+        )
+
     if RE_ALL_MENU.search(msg):
         reply, matched_prods, src = catalog.build_product_reply(msg, rag)
         items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in matched_prods]
@@ -223,6 +260,20 @@ def chat(payload: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
 
     if confidence < classifier.threshold:
+        # Soft fallback: pesan jelas menyebut produk/varian -> tetap jawab sebagai tanya_produk
+        if intent not in ("keluhan", "di_luar_topik"):
+            probe, _ = catalog.lookup_products(msg, limit=1)
+            if probe:
+                reply, matched_prods, src = catalog.build_product_reply(msg, rag)
+                items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in matched_prods]
+                return ChatResponse(
+                    intent="tanya_produk",
+                    confidence=confidence,
+                    confident=True,
+                    reply=reply,
+                    items=items,
+                    source=src,
+                )
         return ChatResponse(
             intent=intent,
             confidence=confidence,
