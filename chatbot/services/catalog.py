@@ -19,8 +19,8 @@ RE_INTERNAL = re.compile(
     re.IGNORECASE,
 )
 RE_KOMPETITOR = re.compile(
-    r"\b(holland bakery|breadtalk|roti\s*o|rotiboy|sari roti|mako|tous les jours|"
-    r"toko sebelah|bakery lain|kompetitor)\b",
+    r"\b(holland(?:\s+bakery)?|breadtalk|roti\s*o|rotiboy|sari roti|mako|tous les jours|"
+    r"alfamart|indomaret|toko sebelah|bakery lain|kompetitor)\b",
     re.IGNORECASE,
 )
 RE_STOK = re.compile(

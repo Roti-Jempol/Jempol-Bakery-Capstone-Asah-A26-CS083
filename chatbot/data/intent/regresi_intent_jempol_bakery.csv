@@ -1,0 +1,41 @@
+text,intent,sumber
+"aku pengen roti coklat, bisa delivery atau ga?",pemesanan,tabel_masalah
+ada gofood?,pemesanan,tabel_masalah
+bayarnya pake apa?,info_toko,tabel_masalah
+mau roti keju dong,tanya_produk,tabel_masalah
+sisa stok roti coklat keju di etalase tinggal berapa pcs?,di_luar_topik,tabel_masalah
+harga roti di holland bakery lebih murah ya?,di_luar_topik,tabel_masalah
+jual pulsa atau token listrik juga nggak?,di_luar_topik,tabel_masalah
+"mau pesan kacang coklat 4 biji, antarnya pake grab bisa nggak?",pemesanan,baru
+bisa dikirim ke rumah ga? pengen donat keju,pemesanan,baru
+gofood jempol ada?,pemesanan,baru
+ongkir ke sambutan berapa?,pemesanan,baru
+boleh dianter? saya mau beli roti keju susu 6,pemesanan,baru
+kirim pake kurir bisa gak kak,pemesanan,baru
+bisa bayar transfer ga,info_toko,baru
+terima pembayaran apa aja sih,info_toko,baru
+bayarnya bisa pake ovo?,info_toko,baru
+buka jam brp hari ini,info_toko,baru
+cabang terdekat dimana,info_toko,baru
+tokonya buka pas tahun baru ga,info_toko,baru
+mau roti coklat dong,tanya_produk,baru
+yang kelapa ada?,tanya_produk,baru
+keju susu brp,tanya_produk,baru
+ada rasa nanas ga,tanya_produk,baru
+donat yg rasa coklat harganya,tanya_produk,baru
+"pengen kacang merah, harganya?",tanya_produk,baru
+harga roti di roti o lebih murah ga,di_luar_topik,baru
+ada jual pulsa gak,di_luar_topik,baru
+jual token pln ga,di_luar_topik,baru
+stok roti keju di toko tinggal berapa biji,di_luar_topik,baru
+pendapatan harian jempol bakery berapa,di_luar_topik,baru
+lowongan kerja ada ga,di_luar_topik,baru
+gimana cara bikin roti sobek,di_luar_topik,baru
+hari ini hujan ga di samarinda,di_luar_topik,baru
+aku lagi sedih banget,di_luar_topik,baru
+bantuin bikin kode html dong,di_luar_topik,baru
+rekomen yang gak terlalu manis buat orang tua,rekomendasi,baru
+budget 40rb enaknya beli apa,rekomendasi,baru
+rotinya keras banget kayak kemarin,keluhan,baru
+pesanan saya salah kirim,keluhan,baru
+kembaliannya kurang tadi,keluhan,baru

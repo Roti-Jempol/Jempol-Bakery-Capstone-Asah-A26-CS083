@@ -1,0 +1,23 @@
+text,intent,pred,conf,benar(>=0.5)
+bisa antar ke kantor pemda?,pemesanan,pemesanan,0.93,True
+boleh pesan lewat grab ga,pemesanan,pemesanan,0.99,True
+mau order 15 kacang merah dianter ya,pemesanan,pemesanan,0.95,True
+metode bayar apa aja yg diterima,info_toko,info_toko,0.64,True
+lapak pagi buka jam berapa ya,info_toko,info_toko,0.96,True
+bisa bayar lewat gopay?,info_toko,info_toko,0.81,True
+kalo hari libur nasional buka?,info_toko,info_toko,0.94,True
+mau roti nanas dong,tanya_produk,tanya_produk,0.86,True
+ada yang isi kelapa?,tanya_produk,tanya_produk,0.91,True
+harga kacang ori berapa,tanya_produk,tanya_produk,0.98,True
+mau yg cream mocca,tanya_produk,tanya_produk,0.92,True
+harga roti di toko roti tetangga lebih murah,di_luar_topik,di_luar_topik,0.76,True
+jual kuota internet ga,di_luar_topik,di_luar_topik,0.82,True
+bisa bayar tagihan listrik disini?,di_luar_topik,di_luar_topik,0.82,True
+pendapatan toko sebulan berapa,di_luar_topik,di_luar_topik,0.88,True
+ramalan cuaca besok,di_luar_topik,di_luar_topik,0.84,True
+cara bikin pizza,di_luar_topik,di_luar_topik,0.97,True
+info lowongan admin,di_luar_topik,di_luar_topik,0.57,True
+kasih saran roti buat anak 3 tahun,rekomendasi,rekomendasi,0.98,True
+roti apa yg cocok buat acara kantor 30 orang,rekomendasi,rekomendasi,0.99,True
+rotinya bau apek,keluhan,keluhan,0.69,True
+pelayanan lama banget tadi sore,keluhan,keluhan,0.97,True

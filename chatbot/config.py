@@ -35,6 +35,11 @@ RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
 
 DEFAULT_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.5"))
 RAG_TIMEOUT_MS = int(os.getenv("RAG_TIMEOUT_MS", "7000"))
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+    if origin.strip()
+] or ["*"]
 
 IG_HANDLE = "@jempolbakery.smd"
 WA_NUMBER = "082323625549"

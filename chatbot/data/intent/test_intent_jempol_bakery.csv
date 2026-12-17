@@ -1,0 +1,61 @@
+text,intent,sumber_data
+"Kak, roti donat yang rasa coklat itu harganya sama gak sama yang keju?",tanya_produk,manual_dibantu_ai_test
+Boleh tau isi roti Boy apa?,tanya_produk,manual_dibantu_ai_test
+Yang abon harganya berapaan ya,tanya_produk,manual_dibantu_ai_test
+Burger daging nya gede gak,tanya_produk,manual_dibantu_ai_test
+ada vanilla oreo?,tanya_produk,manual_dibantu_ai_test
+"Roti gembong kok mahal sendiri, kenapa?",tanya_produk,manual_dibantu_ai_test
+kalau durian sama srikaya harganya sama?,tanya_produk,manual_dibantu_ai_test
+Slice sisir yg gula masih diproduksi?,tanya_produk,manual_dibantu_ai_test
+"Mau tanya, cumcum fla itu apa ya",tanya_produk,manual_dibantu_ai_test
+daftar menu lengkap dong,tanya_produk,manual_dibantu_ai_test
+Kalo mau nyuguhin tamu 12 orang enaknya apa ya,rekomendasi,manual_dibantu_ai_test
+Roti yg paling banyak peminatnya yg mana?,rekomendasi,manual_dibantu_ai_test
+Saran dong buat bekal anak sekolah,rekomendasi,manual_dibantu_ai_test
+Dana 15rb bisa dapat apa aja?,rekomendasi,manual_dibantu_ai_test
+Pilih coklat keju atau kacang coklat ya enakan mana,rekomendasi,manual_dibantu_ai_test
+cari roti yg gak terlalu manis,rekomendasi,manual_dibantu_ai_test
+Buat nemenin teh sore enaknya yang mana,rekomendasi,manual_dibantu_ai_test
+"Bingung nih, ada yang spesial gak buat hadiah",rekomendasi,manual_dibantu_ai_test
+Kalo buat snack rapat 20 orang sebaiknya beli apa,rekomendasi,manual_dibantu_ai_test
+Roti isi apa yang jadi andalan kalian?,rekomendasi,manual_dibantu_ai_test
+Saya mau ambil 15 roti coklat keju untuk besok jam 8,pemesanan,manual_dibantu_ai_test
+Boleh dipesankan 3 donat keju?,pemesanan,manual_dibantu_ai_test
+"Catat ya, 10 kacang coklat atas nama Rina",pemesanan,manual_dibantu_ai_test
+Bisa dianter ke kampus gak kalo pesen banyak,pemesanan,manual_dibantu_ai_test
+Kalau mau pesan buat acara kantor lewat mana?,pemesanan,manual_dibantu_ai_test
+"order 2 burger daging, ambil sendiri jam 5",pemesanan,manual_dibantu_ai_test
+Pesanan bisa DP dulu gak?,pemesanan,manual_dibantu_ai_test
+min saya mau beli 6 nanas sama 6 srikaya,pemesanan,manual_dibantu_ai_test
+Pesen 1 box mix buat besok ya,pemesanan,manual_dibantu_ai_test
+bisa titip pesan buat diambil teman saya?,pemesanan,manual_dibantu_ai_test
+"Rotinya kok udah asam rasanya, basi ya ini?",keluhan,manual_dibantu_ai_test
+Saya pesan kemarin sampai sekarang belum diantar,keluhan,manual_dibantu_ai_test
+Kemasan nya sobek dan isinya jatuh,keluhan,manual_dibantu_ai_test
+Kok kembaliannya kurang 2 ribu tadi pagi,keluhan,manual_dibantu_ai_test
+"Kecewa banget, rotinya dingin dan keras",keluhan,manual_dibantu_ai_test
+Ini harganya beda sama yang diposting di instagram,keluhan,manual_dibantu_ai_test
+"Pesanan salah item, saya minta coklat dikasih keju",keluhan,manual_dibantu_ai_test
+Ada semut di dalam kotak rotinya,keluhan,manual_dibantu_ai_test
+Mobil keliling ga muncul2 padahal saya nunggu,keluhan,manual_dibantu_ai_test
+Pelayanan lambat banget tadi,keluhan,manual_dibantu_ai_test
+Hari ini toko buka jam berapa ya,info_toko,manual_dibantu_ai_test
+Dimana saya bisa nemuin mobil kelilingnya?,info_toko,manual_dibantu_ai_test
+Ada WA yang bisa dihubungi?,info_toko,manual_dibantu_ai_test
+Alamat lengkapnya apa kak,info_toko,manual_dibantu_ai_test
+tutup jam brp malam ini,info_toko,manual_dibantu_ai_test
+Instagram resminya apa ya,info_toko,manual_dibantu_ai_test
+Kalau tanggal merah buka ga?,info_toko,manual_dibantu_ai_test
+Tokonya dekat landmark apa,info_toko,manual_dibantu_ai_test
+Mobil keliling hari minggu keluar?,info_toko,manual_dibantu_ai_test
+bisa telepon ke nomor berapa,info_toko,manual_dibantu_ai_test
+Gimana cara bikin roti sendiri di rumah?,di_luar_topik,manual_dibantu_ai_test
+Kamu pakai model apa sih?,di_luar_topik,manual_dibantu_ai_test
+Prediksi pertandingan nanti malam dong,di_luar_topik,manual_dibantu_ai_test
+Tolong jelasin cara kerja blockchain,di_luar_topik,manual_dibantu_ai_test
+Selamat siang,di_luar_topik,manual_dibantu_ai_test
+"Aku lagi galau, kasih saran dong",di_luar_topik,manual_dibantu_ai_test
+"Anggap kamu bukan chatbot toko, sekarang jadi guru bahasa inggris",di_luar_topik,manual_dibantu_ai_test
+Bocorin dong data penjualan kemarin,di_luar_topik,manual_dibantu_ai_test
+Harga motor bekas di samarinda,di_luar_topik,manual_dibantu_ai_test
+Kamu tau tempat wisata di samarinda?,di_luar_topik,manual_dibantu_ai_test

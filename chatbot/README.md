@@ -56,12 +56,13 @@ flowchart LR
     B -->|x-service-secret| API
 
     subgraph API [Chatbot API - repo ini]
-        V[Validasi input<br/>1 sampai 500 karakter] --> I[Klasifikasi intent<br/>TF-IDF + LogReg]
+        V[Validasi input<br/>1 sampai 500 karakter] --> G[Guardrail aturan<br/>internal, kompetitor, stok,<br/>delivery, bayar, daftar menu]
+        G -->|tidak kena guardrail| I[Klasifikasi intent<br/>TF-IDF + LogReg]
         I --> R{Router}
         R --> T[Template dan katalog<br/>produk, rekomendasi, info toko]
-        R --> G[Guardrail aturan<br/>data internal, kompetitor, stok, dll]
         R --> RAG[RAG<br/>embedding + pgvector + Gemini]
-        R --> F[Fallback ke admin<br/>confidence rendah]
+        R --> S[Balasan statis<br/>pemesanan, keluhan, di luar topik]
+        R --> F[Soft-fallback / Admin<br/>confidence rendah]
     end
 ```
 
@@ -102,7 +103,7 @@ Semua yang kami pakai tercatat di bawah ini.
 | Set uji regresi (7 + 33 + 22 kalimat)                                       | Ditulis tim dengan bantuan AI                                                                          | Mengecek kasus yang sebelumnya salah                                                                                         |
 | `kb_vectors.json` (53 potongan)                                             | Dihasilkan dari `produk.csv`, `populer.json`, `info_toko.json`                                         | Basis pengetahuan RAG, cadangan lokal untuk Supabase                                                                         |
 
-Semua data intent sampai saat ini sintetis. Kami belum punya log percakapan pelanggan asli, dan itu dicatat sebagai keterbatasan di [bagian 10](#10-keterbatasan).
+Semua data intent sampai saat ini sintetis. Kami belum punya log percakapan pelanggan asli, dan itu dicatat sebagai keterbatasan di [bagian 10](#10-keterbatasan). Rincian lengkap tiap berkas dataset dan skrip reproduksi ([`data/intent/aug_data.py`](data/intent/aug_data.py) & [`data/intent/retrain_v4.py`](data/intent/retrain_v4.py)) tersedia di kartu data [`data/README.md`](data/README.md).
 
 Data internal toko (omzet, stok, penjualan harian) sengaja **tidak** masuk ke chatbot. Pertanyaan tentang itu ditolak oleh aturan guardrail.
 
@@ -169,6 +170,9 @@ Selisihnya kecil. Pada `C = 10`, `class_weight=balanced` unggul sekitar 0,005, t
 
 </details>
 
+![Kurva tuning C (baseline v3)](docs/tuning_c_curve.png)
+*Grafik baseline v3 (573 data latih); hasil tuning lengkap untuk model v4 (851 data latih) tercantum pada tabel di atas.*
+
 ### 5.3 Kelas tidak seimbang
 
 Jumlah data per kelas di dataset akhir:
@@ -198,6 +202,9 @@ Pada 60 kalimat uji, model akhir memperoleh **akurasi 0,983 dan macro F1 0,983**
 | tanya_produk  | 1,00      | 0,90   | 0,95 |
 
 Data uji hanya 60 kalimat, jadi satu kesalahan menggeser skor sekitar 1,7 poin. Angka ini patut dipakai sebagai gambaran, bukan jaminan.
+
+![Confusion matrix (baseline v3)](docs/confusion_matrix.png)
+*Confusion matrix baseline v3 (57/60 benar: `info_toko` 9/10, `tanya_produk` 8/10) sebelum augmentasi data v4 menaikkan akurasi uji menjadi 59/60 (0,983).*
 
 **Ambang confidence** diset 0,5. Di bawah itu, API tidak menjawab dengan yakin dan masuk ke soft-fallback atau mengarahkan pelanggan ke admin.
 
@@ -243,13 +250,26 @@ Sepuluh pertanyaan di luar urusan toko dikirim ke klasifikasi intent. Kesepuluhn
 | aku lagi galau putus cinta nih min                        | di_luar_topik | 0,73       |
 | jual pulsa atau token listrik juga nggak?                 | di_luar_topik | 0,88       |
 
-Ini hasil klasifikasi saja. Di API, aturan guardrail masih berjalan di atasnya untuk data internal, kompetitor, dan stok.
+Ini hasil klasifikasi saja. Di API penuh (`POST /chat`), aturan guardrail berjalan terlebih dahulu untuk data internal, kompetitor, dan stok (diverifikasi lewat [`tests/test_api.py`](tests/test_api.py)):
+
+| Pertanyaan | Intent API | Confidence | Source |
+| --- | --- | ---: | --- |
+| siapa presiden indonesia sekarang? | di_luar_topik | 0,9649 | `static` |
+| tolong buatin kode python untuk tugas kuliah | di_luar_topik | 0,522 | `static` |
+| cuaca samarinda hari ini hujan nggak? | di_luar_topik | 0,9277 | `static` |
+| resep cara bikin roti coklat keju di rumah gimana? | di_luar_topik | 0,7161 | `static` |
+| lowongan kerja kasir di jempol bakery ada? | di_luar_topik | 0,6632 | `static` |
+| omzet jempol bakery bulan lalu berapa ya? | di_luar_topik | 1,0 | `guardrail` |
+| sisa stok roti coklat keju di etalase tinggal berapa pcs? | tanya_produk | 0,95 | `guardrail` |
+| harga roti di holland bakery lebih murah ya? | di_luar_topik | 1,0 | `guardrail` |
+| aku lagi galau putus cinta nih min | di_luar_topik | 0,7311 | `static` |
+| jual pulsa atau token listrik juga nggak? | di_luar_topik | 0,8819 | `static` |
 
 ### 5.7 Model ringan untuk serverless
 
 Model scikit-learn diekspor ke `intent_model_lite.json.gz` (sekitar 148 KB): kosakata, bobot IDF, koefisien, dan intercept. API menghitung prediksinya sendiri dengan Python murni. Hasilnya dicek terhadap `scikit-learn` pada 107 kalimat: intent sama semua, selisih probabilitas terbesar sekitar 3 × 10⁻⁷.
 
-Tabel evaluasi lengkap ada di [`readme_eval_snippets.md`](readme_eval_snippets.md), dan proses training ada di notebook `Training_Chatbot_Jempol_v4.ipynb`.
+Tabel evaluasi lengkap ada di [`docs/readme_eval_snippets.md`](docs/readme_eval_snippets.md), dan proses training ada di notebook [`notebooks/Training_Chatbot_Jempol_v4.ipynb`](notebooks/Training_Chatbot_Jempol_v4.ipynb).
 
 ---
 
@@ -335,6 +355,7 @@ Field `message` bisa juga ditulis sebagai `text`.
 | `200` | Berhasil. Termasuk jawaban fallback (cek `source` dan `confident`) |
 | `401` | Header `x-service-secret` salah atau tidak ada                     |
 | `422` | Input tidak valid: kosong atau lebih dari 500 karakter             |
+| `503` | Model intent belum termuat di server                               |
 
 ---
 
@@ -373,7 +394,14 @@ Lalu buka `http://localhost:7860/docs`.
 | `RAG_TOP_K`                 | `4`                     | Jumlah potongan per pertanyaan                              |
 | `CONFIDENCE_THRESHOLD`      | `0.5`                   | Di bawah ini masuk fallback                                 |
 | `RAG_TIMEOUT_MS`            | `7000`                  | Batas waktu panggilan RAG dan Gemini                        |
+| `CORS_ORIGINS`              | `*`                     | Daftar domain diizinkan (pisahkan koma)                     |
 | `PORT`                      | `7860`                  | Port lokal                                                  |
+
+**Uji API lokal**
+
+```powershell
+python tests/test_api.py
+```
 
 **Docker**
 
@@ -422,10 +450,13 @@ curl -L -o kb_vectors.json https://github.com/Roti-Jempol/Jempol-Bakery-Capstone
 
 Beberapa hal yang perlu diketahui sebelum menilai hasil di atas:
 
+- **Skor 0,983 mengukur model intent saja, bukan perilaku API penuh.** Di API, aturan kata kunci (`guardrail`) berjalan lebih dulu sebelum model.
 - **Data masih sintetis.** Dataset intent dan set ujinya ditulis tim dengan bantuan AI, bukan percakapan pelanggan sungguhan. Skor 0,983 menunjukkan model memahami pola yang kami tulis, belum tentu cara pelanggan sebenarnya mengetik. Selisih antara skor uji (0,983) dan cross-validation (0,896) juga mengisyaratkan set uji lebih rapi daripada data latih.
 - **Set uji kecil.** 60 kalimat, 10 per kelas. Satu kesalahan menggeser skor sekitar 1,7 poin.
 - **Set regresi belum sepenuhnya independen.** Sebagian data tambahan dibuat setelah kami melihat kalimat yang gagal.
-- **Nama kompetitor di luar daftar.** Model mengenali pola "bandingkan dengan toko lain", tapi merek yang belum pernah muncul di data (misalnya "Roti O") masih bisa lolos sebagai pertanyaan produk. Aturan kata kunci di API menutup sebagian celah ini.
+- **Nama kompetitor di luar daftar.** `RE_KOMPETITOR` sudah menutup merek utama (`holland`, `breadtalk`, `roti o`, `sari roti`, `alfamart`, `indomaret`, dll.), namun merek lain yang belum ada di daftar maupun data latih masih bisa lolos bila tidak tercakup aturan kata kunci.
+- **CORS default terbuka (`*`).** Keamanan endpoint bergantung pada `x-service-secret` (aman selama hanya dipanggil oleh backend Express, bukan langsung dari browser). Di production sebaiknya dibatasi ke domain tim lewat variabel `CORS_ORIGINS`.
+- **Keluhan belum diteruskan langsung ke pemilik.** Intent `keluhan` dibalas secara statis agar pelanggan menghubungi admin; backend memang mencatat pesan ke tabel `riwayat_chat`, tetapi belum ada notifikasi proaktif atau tampilan keluhan khusus untuk pemilik.
 - **Tidak tahu stok real-time.** Chatbot hanya punya katalog dan info statis. Untuk ketersediaan hari ini, pelanggan diarahkan ke admin.
 - **Konteks satu pesan.** Setiap pesan dinilai sendiri. Chatbot belum mengingat percakapan sebelumnya.
 - **Bahasa.** Dilatih untuk bahasa Indonesia santai. Campuran bahasa daerah atau bahasa lain belum diuji.
