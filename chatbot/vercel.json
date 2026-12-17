@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "app.py": {
-      "maxDuration": 15
+      "maxDuration": 15,
+      "excludeFiles": "{data/**,notebooks/**,docs/**,tests/**,intent_model.joblib}"
     }
   }
 }

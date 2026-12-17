@@ -1,11 +1,6 @@
-data/
-notebooks/
-docs/
-tests/
 .venv/
 .env
 .env.local
 .env.*.local
 __pycache__/
 *.py[cod]
-intent_model.joblib
