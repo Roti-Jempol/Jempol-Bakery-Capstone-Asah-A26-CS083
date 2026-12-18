@@ -60,6 +60,46 @@ catalog = CatalogService()
 rag = RagEngine()
 _loaded = False
 
+SHORT_GREETINGS = {"halo", "hai", "hi", "hello", "p", "ping", "permisi", "assalamualaikum", "pagi", "siang", "sore", "malam"}
+
+SHORT_INTENT_MAP = {
+    "rasa": "tanya_produk_menu",
+    "varian": "tanya_produk_menu",
+    "varian rasa": "tanya_produk_menu",
+    "menu": "tanya_produk_menu",
+    "daftar menu": "tanya_produk_menu",
+    "katalog": "tanya_produk_menu",
+    "roti": "tanya_produk_menu",
+    "harga": "tanya_produk_menu",
+    "lokasi": "info_toko",
+    "alamat": "info_toko",
+    "cabang": "info_toko",
+    "outlet": "info_toko",
+    "jam": "info_toko",
+    "jam buka": "info_toko",
+    "buka": "info_toko",
+    "kontak": "info_toko",
+    "wa": "info_toko",
+    "ig": "info_toko",
+    "qris": "info_toko",
+    "bayar": "info_toko",
+    "pembayaran": "info_toko",
+    "pesan": "pemesanan",
+    "order": "pemesanan",
+    "beli": "pemesanan",
+    "po": "pemesanan",
+    "delivery": "pemesanan",
+    "gofood": "pemesanan",
+    "grabfood": "pemesanan",
+    "shopeefood": "pemesanan",
+    "rekomendasi": "rekomendasi",
+    "rekomen": "rekomendasi",
+    "best seller": "rekomendasi",
+    "bestseller": "rekomendasi",
+    "terlaris": "rekomendasi",
+    "favorit": "rekomendasi",
+}
+
 
 def load_all() -> None:
     global _loaded
@@ -253,6 +293,47 @@ def chat(payload: ChatRequest) -> ChatResponse:
             items=items,
             source=src,
         )
+        
+        # 1b. Penanganan input sangat pendek (1–2 kata) & sapaan
+    clean_short = " ".join(re.sub(r"[^a-z0-9\s]", " ", msg.lower()).split())
+    word_count = len(clean_short.split())
+
+    if clean_short in SHORT_GREETINGS:
+        return ChatResponse(
+            intent="info_toko",
+            confidence=1.0,
+            confident=True,
+            reply=(
+                "Halo Kak! Selamat datang di asisten virtual Jempol Bakery Samarinda. "
+                "Mau tanya daftar menu & rasa roti, harga, rekomendasi budget, pemesanan, atau lokasi cabang?"
+            ),
+            items=[],
+            source="static",
+        )
+
+    if clean_short in SHORT_INTENT_MAP:
+        mapped = SHORT_INTENT_MAP[clean_short]
+        if mapped == "tanya_produk_menu":
+            reply, matched_prods, src = catalog.build_product_reply("daftar menu lengkap", rag)
+            items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in matched_prods]
+            return ChatResponse(intent="tanya_produk", confidence=0.95, confident=True, reply=reply, items=items, source=src)
+        if mapped == "info_toko":
+            reply, src = catalog.build_store_info_reply(msg, rag)
+            return ChatResponse(intent="info_toko", confidence=0.95, confident=True, reply=reply, items=[], source=src)
+        if mapped == "rekomendasi":
+            reply, rec_prods, src = catalog.build_recommendation_reply(msg, rag)
+            items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in rec_prods]
+            return ChatResponse(intent="rekomendasi", confidence=0.95, confident=True, reply=reply, items=items, source=src)
+        if mapped == "pemesanan":
+            return ChatResponse(intent="pemesanan", confidence=0.95, confident=True, reply=STATIC_REPLIES["pemesanan"], items=[], source="static")
+
+    # Jika user cuma mengetik nama produk/kategori (1–2 kata, mis. "gembong", "coklat keju", "donat")
+    if 1 <= word_count <= 2:
+        matched_prods, _ = catalog.lookup_products(msg, limit=6)
+        if matched_prods:
+            reply, matched_prods, src = catalog.build_product_reply(msg, rag)
+            items = [ProductItem(nama=p["nama_produk"], harga=int(p["harga_jual"])) for p in matched_prods]
+            return ChatResponse(intent="tanya_produk", confidence=0.95, confident=True, reply=reply, items=items, source=src)
 
     # 2. Prediksi Intent Model Buatan Sendiri
     try:
@@ -260,7 +341,8 @@ def chat(payload: ChatRequest) -> ChatResponse:
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
 
-    if confidence < classifier.threshold:
+    effective_threshold = 0.70 if word_count <= 1 else classifier.threshold
+    if confidence < effective_threshold:
         # Soft fallback: pesan jelas menyebut produk/varian -> tetap jawab sebagai tanya_produk
         if intent not in ("keluhan", "di_luar_topik"):
             probe, _ = catalog.lookup_products(msg, limit=1)
