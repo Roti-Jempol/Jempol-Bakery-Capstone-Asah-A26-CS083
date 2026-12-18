@@ -171,7 +171,7 @@ Selisihnya kecil. Pada `C = 10`, `class_weight=balanced` unggul sekitar 0,005, t
 </details>
 
 ![Kurva tuning C (baseline v3)](docs/tuning_c_curve.png)
-*Grafik baseline v3 (573 data latih); hasil tuning lengkap untuk model v4 (851 data latih) tercantum pada tabel di atas.*
+_Grafik baseline v3 (573 data latih); hasil tuning lengkap untuk model v4 (851 data latih) tercantum pada tabel di atas._
 
 ### 5.3 Kelas tidak seimbang
 
@@ -204,7 +204,7 @@ Pada 60 kalimat uji, model akhir memperoleh **akurasi 0,983 dan macro F1 0,983**
 Data uji hanya 60 kalimat, jadi satu kesalahan menggeser skor sekitar 1,7 poin. Angka ini patut dipakai sebagai gambaran, bukan jaminan.
 
 ![Confusion matrix (baseline v3)](docs/confusion_matrix.png)
-*Confusion matrix baseline v3 (57/60 benar: `info_toko` 9/10, `tanya_produk` 8/10) sebelum augmentasi data v4 menaikkan akurasi uji menjadi 59/60 (0,983).*
+_Confusion matrix baseline v3 (57/60 benar: `info_toko` 9/10, `tanya_produk` 8/10) sebelum augmentasi data v4 menaikkan akurasi uji menjadi 59/60 (0,983)._
 
 **Ambang confidence** diset 0,5. Di bawah itu, API tidak menjawab dengan yakin dan masuk ke soft-fallback atau mengarahkan pelanggan ke admin.
 
@@ -252,18 +252,20 @@ Sepuluh pertanyaan di luar urusan toko dikirim ke klasifikasi intent. Kesepuluhn
 
 Ini hasil klasifikasi saja. Di API penuh (`POST /chat`), aturan guardrail berjalan terlebih dahulu untuk data internal, kompetitor, dan stok (diverifikasi lewat [`tests/test_api.py`](tests/test_api.py)):
 
-| Pertanyaan | Intent API | Confidence | Source |
-| --- | --- | ---: | --- |
-| siapa presiden indonesia sekarang? | di_luar_topik | 0,9649 | `static` |
-| tolong buatin kode python untuk tugas kuliah | di_luar_topik | 0,522 | `static` |
-| cuaca samarinda hari ini hujan nggak? | di_luar_topik | 0,9277 | `static` |
-| resep cara bikin roti coklat keju di rumah gimana? | di_luar_topik | 0,7161 | `static` |
-| lowongan kerja kasir di jempol bakery ada? | di_luar_topik | 0,6632 | `static` |
-| omzet jempol bakery bulan lalu berapa ya? | di_luar_topik | 1,0 | `guardrail` |
-| sisa stok roti coklat keju di etalase tinggal berapa pcs? | tanya_produk | 0,95 | `guardrail` |
-| harga roti di holland bakery lebih murah ya? | di_luar_topik | 1,0 | `guardrail` |
-| aku lagi galau putus cinta nih min | di_luar_topik | 0,7311 | `static` |
-| jual pulsa atau token listrik juga nggak? | di_luar_topik | 0,8819 | `static` |
+| Pertanyaan                                                | Intent API    | Confidence | Source      |
+| --------------------------------------------------------- | ------------- | ---------: | ----------- |
+| siapa presiden indonesia sekarang?                        | di_luar_topik |     0,9649 | `static`    |
+| tolong buatin kode python untuk tugas kuliah              | di_luar_topik |      0,522 | `static`    |
+| cuaca samarinda hari ini hujan nggak?                     | di_luar_topik |     0,9277 | `static`    |
+| resep cara bikin roti coklat keju di rumah gimana?        | di_luar_topik |     0,7161 | `static`    |
+| lowongan kerja kasir di jempol bakery ada?                | di_luar_topik |     0,6632 | `static`    |
+| omzet jempol bakery bulan lalu berapa ya?                 | di_luar_topik |        1,0 | `guardrail` |
+| sisa stok roti coklat keju di etalase tinggal berapa pcs? | tanya_produk  |       0,95 | `guardrail` |
+| harga roti di holland bakery lebih murah ya?              | di_luar_topik |        1,0 | `guardrail` |
+| aku lagi galau putus cinta nih min                        | di_luar_topik |     0,7311 | `static`    |
+| jual pulsa atau token listrik juga nggak?                 | di_luar_topik |     0,8819 | `static`    |
+
+Catatan: pada baris stok, intent `tanya_produk` dan confidence 0,95 berasal dari aturan guardrail stok, bukan dari model. Karena itu berbeda dengan tabel sebelumnya (hasil model: `di_luar_topik`). Balasannya tetap menolak memberi stok real-time dan mengarahkan pelanggan ke admin.
 
 ### 5.7 Model ringan untuk serverless
 
@@ -293,11 +295,11 @@ pertanyaan -> embedding (gemini-embedding-001, 768 dimensi)
 | Jumlah potongan per pertanyaan | `RAG_TOP_K = 4`                                                                          |
 | Ambang kemiripan               | `RAG_MATCH_THRESHOLD = 0.35`                                                             |
 
-**Prompt terstruktur dan few-shot.** Agar gaya jawaban konsisten dengan persona toko, [`services/rag.py`](services/rag.py) memakai `SYSTEM_PROMPT` berisi 7 aturan wajib (hanya menjawab dari konteks fakta, menyertakan info halal/tanpa pengawet/tahan 2 hari, tidak ada pesan antar dan mendukung QRIS, tidak tahu stok real-time, dilarang menyebut omzet/keuangan internal atau membandingkan kompetitor, serta memakai bahasa Indonesia santai-sopan dengan sapaan `"Kak"` maksimal 3–4 kalimat). Prompt ini juga menyertakan 3 contoh *few-shot* (tanya harga, pesan antar, dan jam buka outlet) serta template konteks terstruktur (`KONTEKS FAKTA JEMPOL BAKERY`, `REFERENSI KNOWLEDGE BASE`, dan `PERTANYAAN PELANGGAN`).
+**Prompt terstruktur dan few-shot.** Agar gaya jawaban konsisten dengan persona toko, [`services/rag.py`](services/rag.py) memakai `SYSTEM_PROMPT` berisi 7 aturan wajib (hanya menjawab dari konteks fakta, menyertakan info halal/tanpa pengawet/tahan 2 hari, tidak ada pesan antar dan mendukung QRIS, tidak tahu stok real-time, dilarang menyebut omzet/keuangan internal atau membandingkan kompetitor, serta memakai bahasa Indonesia santai-sopan dengan sapaan `"Kak"` maksimal 3–4 kalimat). Prompt ini juga menyertakan 3 contoh _few-shot_ (tanya harga, pesan antar, dan jam buka outlet) serta template konteks terstruktur (`KONTEKS FAKTA JEMPOL BAKERY`, `REFERENSI KNOWLEDGE BASE`, dan `PERTANYAAN PELANGGAN`).
 
 Kalau Gemini lambat, kuotanya habis, atau gagal, API tidak menampilkan error mentah ke pelanggan. Urutannya: model utama, model cadangan, lalu jawaban template, dan field `source` menunjukkan jalur yang dipakai. Tanpa `GEMINI_API_KEY`, layanan tetap hidup dalam mode template saja.
 
-Aturan guardrail menahan lima jenis pertanyaan agar tidak dijawab bebas oleh model: data internal toko (omzet, keuangan), perbandingan dengan kompetitor, stok real-time, layanan pengiriman, dan metode pembayaran. Untuk beberapa di antaranya, pelanggan diarahkan ke Instagram atau WhatsApp resmi toko.
+Aturan guardrail menahan enam jenis pertanyaan agar tidak dijawab bebas oleh model: data internal toko (omzet, keuangan), perbandingan dengan kompetitor, stok real-time, layanan pengiriman, metode pembayaran, dan permintaan daftar seluruh menu. Untuk beberapa di antaranya, pelanggan diarahkan ke Instagram atau WhatsApp resmi toko.
 
 ---
 
