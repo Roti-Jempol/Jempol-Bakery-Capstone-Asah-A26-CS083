@@ -10,12 +10,6 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/github/last-commit/Roti-Jempol/Jempol-Bakery-Capstone-Asah-A26-CS083/main?style=flat-square&logo=github&label=Last%20Update" alt="Last Commit" />
-    <img src="https://img.shields.io/github/repo-size/Roti-Jempol/Jempol-Bakery-Capstone-Asah-A26-CS083?style=flat-square&label=Repo%20Size" alt="Repo Size" />
-    <img src="https://img.shields.io/website?url=https%3A%2F%2Fchat.jempolbakery.biz.id%2Fhealth&style=flat-square&up_message=Online&down_message=Standby&label=Chatbot%20API" alt="Chatbot API Status" />
-  </p>
-
-  <p>
     <img src="https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React Vite" />
     <img src="https://img.shields.io/badge/Node.js-Express_5-000000?style=flat-square&logo=express&logoColor=white" alt="Node.js Express" />
     <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
